@@ -4,63 +4,36 @@ const API_HOSTS = [
 ];
 
 const REQUEST_TIMEOUT_MS = 20000;
+const LOCAL_TRACKS = require("../tracks.json");
 
 function audiusHeaders(req) {
-  const headers = {
-    Accept: "audio/*, application/octet-stream"
-  };
-
-  if (process.env.AUDIUS_API_KEY) {
-    headers["x-api-key"] = process.env.AUDIUS_API_KEY;
-  }
-
-  if (req.headers.range) {
-    headers.Range = req.headers.range;
-  }
-
+  const headers = { Accept: "audio/*, application/octet-stream" };
+  if (process.env.AUDIUS_API_KEY) headers["x-api-key"] = process.env.AUDIUS_API_KEY;
+  if (req.headers.range) headers.Range = req.headers.range;
   return headers;
 }
 
 async function findTrackId(query) {
-  const params = new URLSearchParams({
-    query,
-    limit: "1"
-  });
-
+  const params = new URLSearchParams({ query, limit: "1" });
   let lastError;
-
   for (const host of API_HOSTS) {
     try {
-      const response = await fetch(
-        host + "/tracks/search?" + params.toString(),
-        {
-          headers: {
-            Accept: "application/json",
-            ...(process.env.AUDIUS_API_KEY
-              ? { "x-api-key": process.env.AUDIUS_API_KEY }
-              : {})
-          },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Audius search returned HTTP " + response.status);
-      }
-
+      const response = await fetch(host + "/tracks/search?" + params.toString(), {
+        headers: {
+          Accept: "application/json",
+          ...(process.env.AUDIUS_API_KEY ? { "x-api-key": process.env.AUDIUS_API_KEY } : {})
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      });
+      if (!response.ok) throw new Error("Audius search returned HTTP " + response.status);
       const payload = await response.json();
       const track = Array.isArray(payload.data) ? payload.data[0] : null;
-
-      if (track && track.id !== undefined && track.id !== null) {
-        return String(track.id);
-      }
-
+      if (track && track.id !== undefined && track.id !== null) return String(track.id);
       throw new Error("No matching track was found");
     } catch (error) {
       lastError = error;
     }
   }
-
   throw lastError || new Error("Track lookup failed");
 }
 
@@ -72,15 +45,9 @@ module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Range");
-  res.setHeader(
-    "Access-Control-Expose-Headers",
-    "Accept-Ranges, Content-Length, Content-Range, Content-Type"
-  );
+  res.setHeader("Access-Control-Expose-Headers", "Accept-Ranges, Content-Length, Content-Range, Content-Type");
 
-  if (req.method === "OPTIONS") {
-    return res.status(204).end();
-  }
-
+  if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET, OPTIONS");
     return res.status(405).json({ error: "Method not allowed" });
@@ -90,32 +57,33 @@ module.exports = async function handler(req, res) {
 
   if (!trackId && req.query.q) {
     const query = String(req.query.q).trim();
-
     if (!query || query.length > 200) {
-      return res.status(400).json({
-        error: "Search query must contain 1 to 200 characters"
-      });
+      return res.status(400).json({ error: "Search query must contain 1 to 200 characters" });
     }
-
     try {
       trackId = await findTrackId(query);
     } catch (error) {
       console.error("Track lookup failed:", error.message);
-
-      return res.status(404).json({
-        error: "Track not found"
-      });
+      return res.status(404).json({ error: "Track not found" });
     }
   }
 
   if (!validTrackId(trackId)) {
-    return res.status(400).json({
-      error: "A valid track id is required"
-    });
+    return res.status(400).json({ error: "A valid track id is required" });
+  }
+
+  if (trackId.startsWith("local-")) {
+    const slug = trackId.slice("local-".length);
+    const track = (Array.isArray(LOCAL_TRACKS) ? LOCAL_TRACKS : [])
+      .find(item => item && item.slug === slug);
+    if (!track || typeof track.file !== "string" || !/^[a-zA-Z0-9._-]+\.mp3$/i.test(track.file)) {
+      return res.status(404).json({ error: "Local track not found" });
+    }
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.redirect(302, "/mp3/" + encodeURIComponent(track.file));
   }
 
   let lastError;
-
   for (const host of API_HOSTS) {
     try {
       const upstream = await fetch(
@@ -130,17 +98,9 @@ module.exports = async function handler(req, res) {
 
       if ([301, 302, 303, 307, 308].includes(upstream.status)) {
         const location = upstream.headers.get("location");
-
-        if (!location) {
-          throw new Error("Audio provider returned a redirect without a location");
-        }
-
+        if (!location) throw new Error("Audio provider returned a redirect without a location");
         const destination = new URL(location);
-
-        if (destination.protocol !== "https:") {
-          throw new Error("Audio provider returned an unsafe redirect");
-        }
-
+        if (destination.protocol !== "https:") throw new Error("Audio provider returned an unsafe redirect");
         res.setHeader("Cache-Control", "no-store");
         return res.redirect(302, destination.toString());
       }
@@ -149,38 +109,22 @@ module.exports = async function handler(req, res) {
         throw new Error("Audio provider returned HTTP " + upstream.status);
       }
 
-      const contentType =
-        upstream.headers.get("content-type") || "application/octet-stream";
-
-      if (
-        !contentType.toLowerCase().startsWith("audio/") &&
-        !contentType.toLowerCase().includes("application/octet-stream")
-      ) {
+      const contentType = upstream.headers.get("content-type") || "application/octet-stream";
+      if (!contentType.toLowerCase().startsWith("audio/") &&
+          !contentType.toLowerCase().includes("application/octet-stream")) {
         throw new Error("Audio provider did not return an audio response");
       }
 
       res.status(upstream.status);
       res.setHeader("Content-Type", contentType);
-      res.setHeader(
-        "Accept-Ranges",
-        upstream.headers.get("accept-ranges") || "bytes"
-      );
+      res.setHeader("Accept-Ranges", upstream.headers.get("accept-ranges") || "bytes");
       res.setHeader("Cache-Control", "no-store");
 
       const contentLength = upstream.headers.get("content-length");
       const contentRange = upstream.headers.get("content-range");
-
-      if (contentLength) {
-        res.setHeader("Content-Length", contentLength);
-      }
-
-      if (contentRange) {
-        res.setHeader("Content-Range", contentRange);
-      }
-
-      if (!upstream.body) {
-        throw new Error("Audio provider returned an empty response");
-      }
+      if (contentLength) res.setHeader("Content-Length", contentLength);
+      if (contentRange) res.setHeader("Content-Range", contentRange);
+      if (!upstream.body) throw new Error("Audio provider returned an empty response");
 
       const { Readable } = require("node:stream");
       return Readable.fromWeb(upstream.body).pipe(res);
@@ -190,7 +134,5 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  return res.status(502).json({
-    error: "Audio stream is temporarily unavailable"
-  });
+  return res.status(502).json({ error: "Audio stream is temporarily unavailable" });
 };
