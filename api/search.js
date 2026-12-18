@@ -60,9 +60,9 @@ function getLocalTracks(query) {
       typeof track.slug === "string" &&
       /^[a-z0-9-]{1,80}$/.test(track.slug) &&
       typeof track.file === "string" &&
-      /^[a-zA-Z0-9._-]+\.mp3$/i.test(track.file) &&
+      /^[a-zA-Z0-9 ._-]+\.mp3$/i.test(track.file) &&
       typeof track.cover === "string" &&
-      /^\/cdn\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(track.cover) &&
+      /^\/cdn\/[a-zA-Z0-9 ._-]+\.(jpg|jpeg|png|webp)$/i.test(track.cover) &&
       (!q || [track.title, track.artist].some(value =>
         String(value || "").toLocaleLowerCase().includes(q)
       ))
