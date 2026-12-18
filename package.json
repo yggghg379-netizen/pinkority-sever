@@ -1,0 +1,15 @@
+{
+  "name": "pinkority-sever",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PINKORI music search and streaming API",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "vercel dev"
+  },
+  "devDependencies": {
+    "vercel": "^50.0.0"
+  }
+}
