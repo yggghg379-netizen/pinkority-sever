@@ -76,7 +76,7 @@ module.exports = async function handler(req, res) {
     const slug = trackId.slice("local-".length);
     const track = (Array.isArray(LOCAL_TRACKS) ? LOCAL_TRACKS : [])
       .find(item => item && item.slug === slug);
-    if (!track || typeof track.file !== "string" || !/^[a-zA-Z0-9._-]+\.mp3$/i.test(track.file)) {
+    if (!track || typeof track.file !== "string" || !/^[a-zA-Z0-9 ._-]+\.mp3$/i.test(track.file)) {
       return res.status(404).json({ error: "Local track not found" });
     }
     res.setHeader("Cache-Control", "public, max-age=3600");
