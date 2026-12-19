@@ -13,6 +13,28 @@ function audiusHeaders(req) {
   return headers;
 }
 
+async function getAudiusTrack(trackId) {
+  let lastError;
+  for (const host of API_HOSTS) {
+    try {
+      const response = await fetch(host + "/tracks/" + encodeURIComponent(trackId), {
+        headers: {
+          Accept: "application/json",
+          ...(process.env.AUDIUS_API_KEY ? { "x-api-key": process.env.AUDIUS_API_KEY } : {})
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      });
+      if (!response.ok) throw new Error("Audius returned HTTP " + response.status);
+      const payload = await response.json();
+      if (payload && payload.data) return payload.data;
+      throw new Error("Audius returned invalid track metadata");
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("Track metadata unavailable");
+}
+
 async function findTrackId(query) {
   const params = new URLSearchParams({ query, limit: "1" });
   let lastError;
@@ -54,12 +76,9 @@ module.exports = async function handler(req, res) {
   }
 
   let trackId = String(req.query.id || "").trim();
-
   if (!trackId && req.query.q) {
     const query = String(req.query.q).trim();
-    if (!query || query.length > 200) {
-      return res.status(400).json({ error: "Search query must contain 1 to 200 characters" });
-    }
+    if (!query || query.length > 200) return res.status(400).json({ error: "Search query must contain 1 to 200 characters" });
     try {
       trackId = await findTrackId(query);
     } catch (error) {
@@ -68,33 +87,44 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  if (!validTrackId(trackId)) {
-    return res.status(400).json({ error: "A valid track id is required" });
-  }
+  if (!validTrackId(trackId)) return res.status(400).json({ error: "A valid track id is required" });
 
   if (trackId.startsWith("local-")) {
     const slug = trackId.slice("local-".length);
-    const track = (Array.isArray(LOCAL_TRACKS) ? LOCAL_TRACKS : [])
-      .find(item => item && item.slug === slug);
+    const track = (Array.isArray(LOCAL_TRACKS) ? LOCAL_TRACKS : []).find(item => item && item.slug === slug);
     if (!track || typeof track.file !== "string" || !/^[a-zA-Z0-9 ._-]+\.mp3$/i.test(track.file)) {
       return res.status(404).json({ error: "Local track not found" });
     }
+    if (track.access === "blocked") return res.status(403).json({ error: "Playback is blocked for this track", access: "blocked" });
     res.setHeader("Cache-Control", "public, max-age=3600");
     return res.redirect(302, "/mp3/" + encodeURIComponent(track.file));
+  }
+
+  let metadata;
+  try {
+    metadata = await getAudiusTrack(trackId);
+  } catch (error) {
+    console.error("Track metadata lookup failed:", error.message);
+    return res.status(502).json({ error: "Could not verify track playback permissions" });
+  }
+
+  if (metadata.is_streamable === false) {
+    if (metadata.preview_url && /^https:\/\//i.test(metadata.preview_url)) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, metadata.preview_url);
+    }
+    return res.status(403).json({ error: "Playback is blocked for this track", access: "blocked" });
   }
 
   let lastError;
   for (const host of API_HOSTS) {
     try {
-      const upstream = await fetch(
-        host + "/tracks/" + encodeURIComponent(trackId) + "/stream",
-        {
-          method: "GET",
-          headers: audiusHeaders(req),
-          redirect: "manual",
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        }
-      );
+      const upstream = await fetch(host + "/tracks/" + encodeURIComponent(trackId) + "/stream", {
+        method: "GET",
+        headers: audiusHeaders(req),
+        redirect: "manual",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      });
 
       if ([301, 302, 303, 307, 308].includes(upstream.status)) {
         const location = upstream.headers.get("location");
@@ -105,13 +135,9 @@ module.exports = async function handler(req, res) {
         return res.redirect(302, destination.toString());
       }
 
-      if (upstream.status !== 200 && upstream.status !== 206) {
-        throw new Error("Audio provider returned HTTP " + upstream.status);
-      }
-
+      if (upstream.status !== 200 && upstream.status !== 206) throw new Error("Audio provider returned HTTP " + upstream.status);
       const contentType = upstream.headers.get("content-type") || "application/octet-stream";
-      if (!contentType.toLowerCase().startsWith("audio/") &&
-          !contentType.toLowerCase().includes("application/octet-stream")) {
+      if (!contentType.toLowerCase().startsWith("audio/") && !contentType.toLowerCase().includes("application/octet-stream")) {
         throw new Error("Audio provider did not return an audio response");
       }
 
@@ -119,7 +145,6 @@ module.exports = async function handler(req, res) {
       res.setHeader("Content-Type", contentType);
       res.setHeader("Accept-Ranges", upstream.headers.get("accept-ranges") || "bytes");
       res.setHeader("Cache-Control", "no-store");
-
       const contentLength = upstream.headers.get("content-length");
       const contentRange = upstream.headers.get("content-range");
       if (contentLength) res.setHeader("Content-Length", contentLength);
@@ -133,6 +158,5 @@ module.exports = async function handler(req, res) {
       console.error("Audio stream failed:", host, error.message);
     }
   }
-
   return res.status(502).json({ error: "Audio stream is temporarily unavailable" });
 };
