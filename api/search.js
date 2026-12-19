@@ -4,6 +4,7 @@ const API_HOSTS = [
 ];
 
 const TRACK_LIMIT = 25;
+const MAX_LIMIT = 50;
 const REQUEST_TIMEOUT_MS = 12000;
 const LOCAL_TRACKS = require("../tracks.json");
 
@@ -43,12 +44,18 @@ function normalizeArtwork(artwork) {
 
 function normalizeAudiusTrack(track) {
   if (!track || track.id === undefined || track.id === null) return null;
+  const access = track.is_streamable === false
+    ? (track.preview_url ? "preview" : "blocked")
+    : (track.is_streamable === true ? "playable" : (track.preview_url ? "preview" : "blocked"));
   return {
     id: String(track.id),
     title: String(track.title || "Unknown Track"),
     artist: String((track.user && track.user.name) || track.artist || "Unknown Artist"),
     cover: normalizeArtwork(track.artwork),
-    streamUrl: "/api/play?id=" + encodeURIComponent(String(track.id))
+    streamUrl: "/api/play?id=" + encodeURIComponent(String(track.id)),
+    access,
+    duration: Number.isFinite(Number(track.duration)) ? Number(track.duration) : null,
+    source: "audius"
   };
 }
 
@@ -69,18 +76,22 @@ function getLocalTracks(query) {
     )
     .map(track => ({
       id: "local-" + track.slug,
+      slug: track.slug,
       title: String(track.title || "Untitled"),
       artist: String(track.artist || "Unknown Artist"),
       cover: track.cover,
-      streamUrl: "/api/play?id=local-" + encodeURIComponent(track.slug)
+      streamUrl: "/api/play?id=local-" + encodeURIComponent(track.slug),
+      access: track.access === "blocked" ? "blocked" : "playable",
+      duration: Number.isFinite(Number(track.duration)) ? Number(track.duration) : null,
+      source: "pinkori"
     }));
 }
 
-function buildSearchPath(query) {
-  if (!query) return "/tracks/trending?limit=" + TRACK_LIMIT;
+function buildSearchPath(query, limit) {
+  if (!query) return "/tracks/trending?limit=" + limit;
   return "/tracks/search?" + new URLSearchParams({
     query,
-    limit: String(TRACK_LIMIT)
+    limit: String(limit)
   }).toString();
 }
 
@@ -96,21 +107,24 @@ module.exports = async function handler(req, res) {
   }
 
   const query = String(req.query.q || "").trim();
-  if (query.length > 200) {
-    return res.status(400).json({ error: "Search query must be 200 characters or fewer" });
+  const accessFilter = String(req.query.access || "all").toLowerCase();
+  const limit = Math.min(Math.max(parseInt(req.query.limit || TRACK_LIMIT, 10) || TRACK_LIMIT, 1), MAX_LIMIT);
+  if (query.length > 200) return res.status(400).json({ error: "Search query must be 200 characters or fewer" });
+  if (!["all", "playable", "preview", "blocked"].includes(accessFilter)) {
+    return res.status(400).json({ error: "access must be all, playable, preview, or blocked" });
   }
 
   const localTracks = getLocalTracks(query);
   try {
-    const remoteTracks = await requestAudius(buildSearchPath(query));
+    const remoteTracks = await requestAudius(buildSearchPath(query, limit));
     const results = remoteTracks.map(normalizeAudiusTrack).filter(Boolean);
-    return res.status(200).json([...localTracks, ...results].slice(0, TRACK_LIMIT));
+    const combined = [...localTracks, ...results];
+    const filtered = accessFilter === "all" ? combined : combined.filter(track => track.access === accessFilter);
+    return res.status(200).json(filtered.slice(0, limit));
   } catch (error) {
     console.error("Audius search failed:", error.message);
-    if (localTracks.length) return res.status(200).json(localTracks.slice(0, TRACK_LIMIT));
-    return res.status(503).json({
-      error: "Music search is temporarily unavailable",
-      tracks: []
-    });
+    const filteredLocal = accessFilter === "all" ? localTracks : localTracks.filter(track => track.access === accessFilter);
+    if (filteredLocal.length) return res.status(200).json(filteredLocal.slice(0, limit));
+    return res.status(503).json({ error: "Music search is temporarily unavailable", tracks: [] });
   }
 };
