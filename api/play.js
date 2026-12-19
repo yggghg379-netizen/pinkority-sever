@@ -115,7 +115,7 @@ module.exports = async function handler(req, res) {
     return res.status(502).json({ error: "Could not verify track playback permissions" });
   }
 
-  if (metadata.is_streamable === false) {
+  if (metadata.is_streamable !== true) {
     if (metadata.preview_url && /^https:\/\//i.test(metadata.preview_url)) {
       res.setHeader("Cache-Control", "no-store");
       return res.redirect(302, metadata.preview_url);
