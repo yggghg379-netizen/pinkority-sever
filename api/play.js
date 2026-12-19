@@ -96,8 +96,15 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Local track not found" });
     }
     if (track.access === "blocked") return res.status(403).json({ error: "Playback is blocked for this track", access: "blocked" });
+    let audioFile = track.file;
+    if (track.access === "preview") {
+      if (typeof track.previewFile !== "string" || !/^[a-zA-Z0-9 ._-]+\\.mp3$/i.test(track.previewFile)) {
+        return res.status(403).json({ error: "Preview file is not configured", access: "blocked" });
+      }
+      audioFile = track.previewFile;
+    }
     res.setHeader("Cache-Control", "public, max-age=3600");
-    return res.redirect(302, "/mp3/" + encodeURIComponent(track.file));
+    return res.redirect(302, "/mp3/" + encodeURIComponent(audioFile));
   }
 
   let metadata;
