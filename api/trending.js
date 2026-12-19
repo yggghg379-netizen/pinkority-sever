@@ -14,7 +14,7 @@ module.exports = async function handler(req, res) {
   ).map(t => ({
     id: "local-" + t.slug, title: t.title || "Untitled", artist: t.artist || "Unknown Artist",
     cover: t.cover || "", streamUrl: "/api/play?id=local-" + encodeURIComponent(t.slug),
-    access: t.access === "blocked" ? "blocked" : "playable", source: "pinkori"
+    access: t.access === "blocked" ? "blocked" : (t.access === "preview" && typeof t.previewFile === "string" && /^[a-zA-Z0-9 ._-]+\\.mp3$/i.test(t.previewFile) ? "preview" : (t.access === "preview" ? "blocked" : "playable")), source: "pinkori"
   }));
 
   for (const host of API_HOSTS) {
