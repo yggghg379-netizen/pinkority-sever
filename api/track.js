@@ -18,7 +18,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       id, slug, title: t.title || "Untitled", artist: t.artist || "Unknown Artist",
       cover: t.cover || "", streamUrl: "/api/play?id=" + encodeURIComponent(id),
-      access: t.access === "blocked" ? "blocked" : "playable",
+      access: t.access === "blocked" ? "blocked" : (t.access === "preview" && typeof t.previewFile === "string" && /^[a-zA-Z0-9 ._-]+\\.mp3$/i.test(t.previewFile) ? "preview" : (t.access === "preview" ? "blocked" : "playable")),
       duration: Number.isFinite(Number(t.duration)) ? Number(t.duration) : null,
       source: "pinkori"
     });
