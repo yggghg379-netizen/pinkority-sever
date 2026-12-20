@@ -17,7 +17,7 @@ module.exports = async function handler(req, res) {
     if (!t) return res.status(404).json({ error: "Track not found" });
     return res.status(200).json({
       id, slug, title: t.title || "Untitled", artist: t.artist || "Unknown Artist",
-      cover: t.cover || "", streamUrl: "/api/play?id=" + encodeURIComponent(id),
+      cover: typeof t.cover === "string" && /^https:\/\/pinkori-cdn\.vercel\.app\/picturemusic\/[a-zA-Z0-9% ._-]+\.png$/i.test(t.cover) ? t.cover : "", streamUrl: "/api/play?id=" + encodeURIComponent(id),
       access: t.access === "blocked" ? "blocked" : (t.access === "preview" && typeof t.previewFile === "string" && /^https:\/\/pinkori-cdn\.vercel\.app\/mp3\/[a-zA-Z0-9% ._-]+\.mp3$/i.test(t.previewFile) ? "preview" : (t.access === "preview" ? "blocked" : "playable")),
       duration: Number.isFinite(Number(t.duration)) ? Number(t.duration) : null,
       source: "pinkori"
