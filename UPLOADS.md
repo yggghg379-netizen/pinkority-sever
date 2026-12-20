@@ -1,70 +1,60 @@
-# Как добавлять собственные песни
+# PINKORITY media uploads
 
-Файлы загружаются прямо в GitHub-репозиторий через **Add file → Upload files**.
+Media files are stored by the separate `pinkori-cdn` project, not in this API repository.
 
-## 1. MP3
-Загрузи аудиофайл в папку `mp3/`, например:
-`mp3/ya-ne-budu-spat.mp3`
+## CDN paths
 
-## 2. Обложка
-Загрузи картинку в папку `cdn/`, например:
-`cdn/ya-ne-budu-spat.jpg`
+- MP3: `https://pinkori-cdn.vercel.app/mp3/<filename>.mp3`
+- PNG cover: `https://pinkori-cdn.vercel.app/picturemusic/<filename>.png`
+- Upload token endpoint: `https://pinkori-cdn.vercel.app/api/upload`
 
-Поддерживаются JPG, JPEG, PNG и WebP.
+The CDN uses a private Vercel Blob store and serves media through the CDN project's Functions so stable `pinkori-cdn.vercel.app` URLs remain in use.
 
-## 3. Добавь песню в каталог
-Открой `tracks.json` в корне репозитория и добавь объект. Пример:
+## One-time Vercel setup
+
+1. Open the Vercel project connected to `yggghg379-netizen/pinkori-cdn`.
+2. In **Storage**, create a **private Blob** store and connect it to the Production environment.
+3. Add a read-write token to the project connection so `BLOB_READ_WRITE_TOKEN` is available to Functions.
+4. Add the environment variable `PINKORITY_UPLOAD_SECRET` with a long, random private value. Never put this value in GitHub or public client code.
+5. Redeploy the CDN project after the variables are available.
+
+The player asks for this upload password when a file is sent. It is checked by the CDN function before a client upload token is issued. The browser uploads directly to Blob, so large MP3 files do not pass through the Vercel Function request body.
+
+## Allowed files
+
+- `mp3/`: MP3 only, up to 250 MB.
+- `picturemusic/`: PNG only, up to 20 MB.
+
+The CDN delivery routes are:
+
+- `GET /mp3/<filename>.mp3`
+- `GET /picturemusic/<filename>.png`
+
+## Catalog
+
+After uploading media, add its stable CDN URLs to `tracks.json` in this repository:
 
 ```json
 [
   {
-    "slug": "ya-ne-budu-spat",
-    "title": "Я не буду спать",
-    "artist": "Имя исполнителя",
-    "file": "ya-ne-budu-spat.mp3",
-    "cover": "/cdn/ya-ne-budu-spat.jpg"
+    "slug": "example-track",
+    "title": "Example Track",
+    "artist": "Artist",
+    "file": "https://pinkori-cdn.vercel.app/mp3/example-track.mp3",
+    "cover": "https://pinkori-cdn.vercel.app/picturemusic/example-track.png"
   }
 ]
 ```
 
-Если песен несколько, разделяй объекты запятыми внутри массива. Значение `file` — только имя MP3-файла из папки `mp3/`. Значение `cover` — путь к картинке из папки `cdn/`. Поле `slug` должно быть уникальным и состоять из латинских букв, цифр и дефисов.
-
-После коммита Vercel развернёт обновление. Собственные песни появятся в ответе `/api/search`, а воспроизводиться будут через `/api/play?id=local-<slug>`.
-
-**Важно:** это загрузка через GitHub, а не отдельная форма на сайте. MP3 и картинки становятся файлами репозитория и разворачиваются вместе с сайтом. Не загружай сюда огромные аудиофайлы.
-
-
-## Статус доступа к песне
-
-У объекта в `tracks.json` можно указать `access`:
-
-- `"playable"` — полная версия из `mp3/` (значение по умолчанию).
-- `"preview"` — короткий файл предпрослушивания. Дополнительно укажи `previewFile`.
-- `"blocked"` — воспроизведение запрещено.
-
-Пример записи с предпрослушиванием:
-
-```json
-{
-  "slug": "example-track",
-  "title": "Example Track",
-  "artist": "Artist",
-  "file": "example-track-full.mp3",
-  "previewFile": "example-track-preview.mp3",
-  "cover": "/cdn/example-track.jpg",
-  "access": "preview"
-}
-```
-
-Для `preview` загрузи оба MP3 в `mp3/`. API будет отдавать только `previewFile`, а не полную версию. Для `blocked` API вернёт HTTP 403.
+Then the music API exposes the release through `/api/catalog`, `/api/search`, and `/api/play`.
 
 ## API
 
-- `GET /api/search?q=название&access=playable&limit=25` — поиск по Audius и локальному каталогу. `access`: `all`, `playable`, `preview`, `blocked`.
-- `GET /api/catalog?q=слово&access=all&limit=50&offset=0` — локальный каталог с пагинацией.
-- `GET /api/track?id=local-example` — сведения об одном треке.
-- `GET /api/play?id=local-example` — воспроизведение с проверкой доступа.
-- `GET /api/trending?limit=20` — локальные релизы и тренды Audius.
-- `GET /api/health` — состояние музыкального API и список маршрутов.
+- `GET /api/search?q=title&access=playable&limit=25`
+- `GET /api/catalog?q=title&access=all&limit=50&offset=0`
+- `GET /api/track?id=local-example`
+- `GET /api/play?id=local-example`
+- `GET /api/trending?limit=20`
+- `GET /api/health`
 
-Audius может не предоставлять полноценный поток для каждого трека. Если провайдер не подтверждает возможность стриминга, API не помечает такой трек как `playable`.
+Audius results remain separate from uploaded PINKORITY releases.
