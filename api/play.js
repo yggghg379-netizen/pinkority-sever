@@ -98,7 +98,7 @@ module.exports = async function handler(req, res) {
     if (track.access === "blocked") return res.status(403).json({ error: "Playback is blocked for this track", access: "blocked" });
     let audioFile = track.file;
     if (track.access === "preview") {
-      if (typeof track.previewFile !== "string" || !/^[a-zA-Z0-9 ._-]+\\.mp3$/i.test(track.previewFile)) {
+      if (typeof track.previewFile !== "string" || !/^https:\/\/pinkori-cdn\.vercel\.app\/mp3\/[a-zA-Z0-9% ._-]+\.mp3$/i.test(track.previewFile)) {
         return res.status(403).json({ error: "Preview file is not configured", access: "blocked" });
       }
       audioFile = track.previewFile;
