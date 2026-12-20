@@ -5,5 +5,26 @@
     "artist": "Автоспорт",
     "file": "https://pinkori-cdn.vercel.app/mp3/avtosport%20ya-ne-budu-spat.mp3",
     "cover": "https://pinkori-cdn.vercel.app/picturemusic/avtosport-ya-ne-budu-spat.png"
+  },
+  {
+    "slug": "onda-andar-type-london",
+    "title": "type london",
+    "artist": "ONDA ANDAR",
+    "file": "https://pinkori-cdn.vercel.app/mp3/onda-andar-type-london.mp3",
+    "access": "blocked"
+  },
+  {
+    "slug": "onda-andar-rane",
+    "title": "RANE",
+    "artist": "ONDA ANDAR",
+    "file": "https://pinkori-cdn.vercel.app/mp3/onda-andar-rane.mp3",
+    "access": "blocked"
+  },
+  {
+    "slug": "onda-andar-analog-angels",
+    "title": "Analog Angels",
+    "artist": "ONDA ANDAR",
+    "file": "https://pinkori-cdn.vercel.app/mp3/onda-andar-analog-angels.mp3",
+    "access": "blocked"
   }
 ]
