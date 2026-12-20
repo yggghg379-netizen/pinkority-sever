@@ -6,7 +6,7 @@ PINKORITY music API hosted on Vercel. This repository stores track metadata and 
 
 All hosted music media is served from the separate `pinkori-cdn` repository:
 
-- PNG covers: `https://pinkori-cdn.vercel.app/picture/music/<filename>.png`
+- PNG covers: `https://pinkori-cdn.vercel.app/picturemusic/<filename>.png`
 - MP3 audio: `https://pinkori-cdn.vercel.app/mp3/<filename>.mp3`
 
 Do not store cover images or MP3 files in this repository.
