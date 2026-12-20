@@ -69,7 +69,7 @@ function getLocalTracks(query) {
       typeof track.file === "string" &&
       /^https:\/\/pinkori-cdn\.vercel\.app\/mp3\/[a-zA-Z0-9% ._-]+\.mp3$/i.test(track.file) &&
       typeof track.cover === "string" &&
-      /^https:\/\/pinkori-cdn\.vercel\.app\/picture\/music\/[a-zA-Z0-9% ._/-]+\.png$/i.test(track.cover) &&
+      /^https:\/\/pinkori-cdn\.vercel\.app\/picturemusic\/[a-zA-Z0-9% ._-]+\.png$/i.test(track.cover) &&
       (!q || [track.title, track.artist].some(value =>
         String(value || "").toLocaleLowerCase().includes(q)
       ))
