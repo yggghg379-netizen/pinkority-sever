@@ -118,7 +118,15 @@ module.exports = async function handler(req, res) {
   try {
     const remoteTracks = await requestAudius(buildSearchPath(query, limit));
     const results = remoteTracks.map(normalizeAudiusTrack).filter(Boolean);
-    const combined = [...localTracks, ...results];
+    // Keep PINKORI releases first and avoid duplicate tracks returned by Audius.
+    const seen = new Set();
+    const combined = [...localTracks, ...results].filter(track => {
+      const key = (String(track.title || "").trim().toLocaleLowerCase() + "|" +
+        String(track.artist || "").trim().toLocaleLowerCase());
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const filtered = accessFilter === "all" ? combined : combined.filter(track => track.access === accessFilter);
     return res.status(200).json(filtered.slice(0, limit));
   } catch (error) {
