@@ -7,8 +7,10 @@ module.exports = function handler(req, res) {
     ok: true,
     service: "PINKORI Music API",
     catalog: "tracks.json",
-    localAudio: "/mp3/",
-    artwork: "/cdn/",
+    mediaHost: "https://pinkori-cdn.vercel.app",
+    localAudio: "https://pinkori-cdn.vercel.app/mp3/",
+    artwork: "https://pinkori-cdn.vercel.app/picturemusic/",
+    uploadEndpoint: "https://pinkori-cdn.vercel.app/api/upload",
     providers: ["pinkori", "audius"],
     endpoints: ["/api/search", "/api/catalog", "/api/track", "/api/play", "/api/trending", "/api/health"],
     accessTypes: ["playable", "preview", "blocked"]
