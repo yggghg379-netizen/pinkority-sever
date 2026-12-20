@@ -18,7 +18,7 @@ module.exports = function handler(req, res) {
 
   const all = (Array.isArray(LOCAL_TRACKS) ? LOCAL_TRACKS : []).filter(t =>
     t && typeof t.slug === "string" && /^[a-z0-9-]{1,80}$/.test(t.slug) &&
-    typeof t.file === "string" && /^[a-zA-Z0-9 ._-]+\.mp3$/i.test(t.file)
+    typeof t.file === "string" && /^https:\/\/pinkori-cdn\.vercel\.app\/mp3\/[a-zA-Z0-9% ._-]+\.mp3$/i.test(t.file)
   ).map(t => ({
     id: "local-" + t.slug,
     slug: t.slug,
