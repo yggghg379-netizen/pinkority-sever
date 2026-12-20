@@ -11,20 +11,23 @@
     "title": "type london",
     "artist": "ONDA ANDAR",
     "file": "https://pinkori-cdn.vercel.app/mp3/onda-andar-type-london.mp3",
-    "access": "blocked"
+    "cover": "",
+    "recommend": true
   },
   {
     "slug": "onda-andar-rane",
     "title": "RANE",
     "artist": "ONDA ANDAR",
     "file": "https://pinkori-cdn.vercel.app/mp3/onda-andar-rane.mp3",
-    "access": "blocked"
+    "cover": "",
+    "recommend": true
   },
   {
     "slug": "onda-andar-analog-angels",
     "title": "Analog Angels",
     "artist": "ONDA ANDAR",
     "file": "https://pinkori-cdn.vercel.app/mp3/onda-andar-analog-angels.mp3",
-    "access": "blocked"
+    "cover": "",
+    "recommend": true
   }
 ]
