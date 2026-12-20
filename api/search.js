@@ -81,7 +81,7 @@ function getLocalTracks(query) {
       artist: String(track.artist || "Unknown Artist"),
       cover: track.cover,
       streamUrl: "/api/play?id=local-" + encodeURIComponent(track.slug),
-      access: track.access === "blocked" ? "blocked" : (track.access === "preview" && typeof track.previewFile === "string" && /^[a-zA-Z0-9 ._-]+\\.mp3$/i.test(track.previewFile) ? "preview" : (track.access === "preview" ? "blocked" : "playable")),
+      access: track.access === "blocked" ? "blocked" : (track.access === "preview" && typeof track.previewFile === "string" && /^https:\/\/pinkori-cdn\.vercel\.app\/mp3\/[a-zA-Z0-9% ._-]+\.mp3$/i.test(track.previewFile) ? "preview" : (track.access === "preview" ? "blocked" : "playable")),
       duration: Number.isFinite(Number(track.duration)) ? Number(track.duration) : null,
       source: "pinkori"
     }));
