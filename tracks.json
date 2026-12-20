@@ -3,7 +3,7 @@
     "slug": "avtosport-ya-ne-budu-spat",
     "title": "Я не буду спать",
     "artist": "Автоспорт",
-    "file": "avtosport ya-ne-budu-spat.mp3",
-    "cover": "/cdn/avtosport ya-ne-budu-spat.png"
+    "file": "https://pinkori-cdn.vercel.app/mp3/avtosport%20ya-ne-budu-spat.mp3",
+    "cover": "https://pinkori-cdn.vercel.app/picture/music/avtosport-ya-ne-budu-spat.png"
   }
 ]
