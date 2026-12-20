@@ -24,7 +24,7 @@ module.exports = function handler(req, res) {
     slug: t.slug,
     title: String(t.title || "Untitled"),
     artist: String(t.artist || "Unknown Artist"),
-    cover: t.cover || "",
+    cover: typeof t.cover === "string" && /^https:\/\/pinkori-cdn\.vercel\.app\/picturemusic\/[a-zA-Z0-9% ._-]+\.png$/i.test(t.cover) ? t.cover : "",
     streamUrl: "/api/play?id=local-" + encodeURIComponent(t.slug),
     access: t.access === "blocked" ? "blocked" : (t.access === "preview" && typeof t.previewFile === "string" && /^https:\/\/pinkori-cdn\.vercel\.app\/mp3\/[a-zA-Z0-9% ._-]+\.mp3$/i.test(t.previewFile) ? "preview" : (t.access === "preview" ? "blocked" : "playable")),
     duration: Number.isFinite(Number(t.duration)) ? Number(t.duration) : null,
